@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+*.aux
+*.log
+*.out
+*.synctex.gz
+/report/Citi_Bike_report.pdf
+/input/trips/*.csv

@@ -1,0 +1,9 @@
+{
+  "boundaries": 12159,
+  "valid_boundaries": 12157,
+  "weekdays": 21,
+  "training_weekdays": 15,
+  "test_weekdays": 6,
+  "seed": 553026,
+  "runs": 30000
+}

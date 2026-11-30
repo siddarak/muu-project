@@ -1,0 +1,177 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.84in,top=.72in,bottom=.75in]{geometry}
+\usepackage{amsmath,booktabs,graphicx,hyperref}
+\hypersetup{hidelinks}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.17}
+\newcommand{\fig}[3]{\begin{center}\includegraphics[width=#1\linewidth]{figures/#2}\par{\small\itshape #3}\end{center}}
+\newcommand{\notebook}[1]{\par{\footnotesize\itshape #1}\par}
+\makeatletter
+\newcommand{\tablerows}[1]{\@@input #1.tex }
+\makeatother
+\begin{document}
+\begin{center}{\Large\bfseries ORIE 5530: NYC Citi Bike}\\[3pt]
+August 2026 \qquad \input{tables/authors}\end{center}
+\begingroup\setlength{\parskip}{2pt}
+\section*{Warm-up questions}
+\notebook{Warm\_up.ipynb, cell 2 for cleaning and cells 3--8 for questions 1--6.}
+The six NYC files contain 5,246,236 rides and 13 columns. All ride IDs were unique and all timestamps could be parsed. We removed 6,020 rides longer than three hours and zero rides with negative duration. Durations of exactly zero or three hours were retained. The remaining 5,240,216 rides form the sample for questions 1--6, including 1,366 rides that began on July 31. Among the retained rides, 2,856 lacked a pickup station ID and 12,552 lacked a return station ID. For station activity, each known endpoint contributes on its own local date.
+
+\textbf{1. How are ride durations distributed?} Let $T$ denote elapsed minutes between pickup and return. The largest two-minute bin is 4 to under 6 minutes (737,491 rides). A long right tail extends to the three-hour cutoff.
+\fig{.77}{ride_durations.png}{Figure 1. Rides per two-minute bin. The dashed line marks the mean.}
+\textbf{2. What are the mean, empirical variance and probability of exceeding 20 minutes?}
+Across the $N=5{,}240{,}216$ retained rides, the mean was 13.49 minutes and the empirical variance (using divisor $N$) was 162.87 minutes$^2$. Of these rides, 991,031 exceeded 20 minutes, giving $P(T>20)=18.9\%$.
+
+\textbf{3. What proportion of member rides lasted more than 20 minutes?}
+Of the 4,116,405 member rides, 634,403 exceeded 20 minutes, or 15.4\%.
+
+\textbf{4. Among rides longer than 25 minutes, what proportion were member rides?}
+Members accounted for 384,679 of the 638,870 rides in this duration group, or 60.2\%.
+
+\textbf{5. What was the expected ride duration for electric bikes and for classic bikes?}
+For each bike type, we divided total ride seconds by the number of rides and converted the result to minutes.
+\begin{center}\small\begin{tabular}{lrrr}\toprule Bike type & Ride count & Total seconds & Mean minutes per ride\\\midrule
+\tablerows{tables/warmup}\bottomrule\end{tabular}\end{center}
+
+\textbf{6. For rides under ten minutes, what share used each bike type?}
+The denominator for both shares is the 2,678,442 rides under ten minutes.
+\begin{center}\small\begin{tabular}{lrrr}\toprule Bike type & Rides under 10 min & All rides under 10 min & Share\\\midrule
+\tablerows{tables/short_rides}\bottomrule\end{tabular}\end{center}
+Electric bikes accounted for 72.0\% of short rides and 73.1\% of all retained rides, a difference of 1.1 percentage points.
+
+\newpage
+\endgroup\begingroup\setlength{\parskip}{2pt}
+\section*{Part I. Modeling station availability}
+\notebook{Station\_models.ipynb, cells 1--3 for station selection and cells 4--5 for the time step.}
+\subsection*{Station selection}
+Across all six trip files, we counted each pickup and return with a known station ID on the August weekday when it occurred. Each ID takes its most frequent name in the cleaned trip records. Rank uses pickups plus returns over all 24 hours. The last two columns give returns minus pickups in each block, summed over the 21 weekdays.
+\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{1.04}\begin{tabular}{rllrrrrr}\toprule
+Rank & Station ID & Station & Pickups & Returns & Total & Net 06--14 & Net 14--22\\\midrule
+\tablerows{tables/stations}\bottomrule\end{tabular}\end{center}
+Only 67 events separate ranks 2 and 4. We chose these three to ask whether stations with similar traffic have different risks of running out of bikes. Pier 61 (43 docks) had 566 more evening pickups than returns. At 9th Avenue (94 docks), daytime net returns of 2,703 gave way to 2,604 net pickups in the evening, the largest reversal in the top ten. West 31st (84 docks) recorded modest net returns in both blocks.
+
+\subsection*{Weekday time blocks}
+Between 6 a.m. and 10 p.m., the three stations recorded 64,652 of their 68,692 weekday pickups and returns (94.1\%). We split these hours at 2 p.m. to obtain two eight-hour blocks. Equal observation periods allow a direct comparison of the probability of reaching zero at least once during a block.
+
+\subsection*{Choice of a five-minute interval}
+At Pier 61 on August 3 the reported count went from one bike to zero to two at 7:50, 7:55 and 8:00 p.m. Sampling only the endpoints would miss the empty reading. Across the three stations, 90 of 6,047 complete ten-minute windows had this pattern. Five-minute sampling retains these observations and gives 96 steps per block. For August 17--21 the half-hour forecast error was 5.48 bikes at a five-minute step and 5.40 at the best tested step (nine minutes). We chose five minutes to resolve short shortages.
+\fig{.68}{observed_mornings.png}{Figure 2. Median available bikes at each five-minute check. The dashed line marks 2 p.m.}
+
+\newpage
+\endgroup\begingroup\small\setlength{\parskip}{3pt}
+\section*{Part I. Estimating a five-minute transition}
+\subsection*{1. What is the state, and how is the chain estimated?}
+\notebook{Station\_models.ipynb, cells 4--8. Cell 6 fits the matrices. Cell 8 reconstructs one entry.}
+
+Let $X_t$ be the reported number of rentable bikes at a five-minute boundary. With $C$ docks, the possible states are $0,1,\ldots,C$. At Pier 61 this gives 44 states, from 0 through 43. We fit one matrix for each station and weekday block. Within a block we assume that knowing the current count suffices to predict the next count, and that the transition probabilities stay constant. Entry $P_{ij}$ is the chance of finding $j$ bikes five minutes after observing $i$. Within the same block, a half-hour forecast uses six steps, $P^6$.
+
+\textbf{What we observe.} Trip records give completed pickups and returns. The station feed gives rentable bike counts. At each boundary we used the most recent poll already available, accepting an active station with a feasible count if the poll was at most three minutes old and the station report at most five minutes old. Of 12,159 boundaries, 12,157 met these rules. Only adjacent valid readings from the same day form an observed transition, giving 12,094 pairs from 12,096 intervals.
+
+\begin{center}\begin{tabular}{lrrrr}\toprule
+Pier 61, Aug.\ 3 & Bikes at start & Five minutes later & Returns & Pickups\\\midrule
+\tablerows{tables/pier_intervals}\bottomrule\end{tabular}\end{center}
+During the first interval, seven returns and five pickups were recorded, yet the reported count fell from one to zero. Across all valid pairs the count change differed from returns minus pickups in 9,030 intervals. The two sources measure different things at different times. A trip record timestamps a completed ride endpoint. A station report may predate the boundary, and rentable inventory can also change through servicing or rebalancing. The data do not identify the cause of each difference.
+
+\textbf{How we fill a transition row.} Let $N_{ij}$ count observed pairs from $i$ to $j$, and let $N_i$ be the number of pairs starting at $i$. To estimate a row even when $i$ was rare, we use two additional distributions. $Q_i$ applies the changes observed from nearby counts to a start of $i$, with closer starting counts receiving greater weight. $K_i$ replays each interval's recorded pickups and returns in time order from $i$. Both keep the predicted count between zero and capacity.
+\[
+  \widehat P_{ij}=\frac{N_{ij}+16Q_i(j)+8K_i(j)}{N_i+24}.
+\]
+For the nearby component we use other starting counts within three bikes of $i$, extending the range if necessary to include 30 nearby pairs. A pair at distance $d$ gets weight $1/(1+d)$. The fixed weights 16 and 8 give more influence to measured inventory changes than to replayed trips, whose counts can disagree with the feed. These are smoothing choices. When many pairs start at $i$, their outcomes dominate.
+
+At 9th Avenue, 20 of the 95 possible daytime starting counts never appeared in a valid pair. For each such row, $N_i=0$ and the estimate comes entirely from nearby changes (two thirds) and replayed trips (one third). Question 4 tests how much the long-run conclusions depend on the treatment of these sparse rows.
+
+\textbf{Worked entry.} At Pier 61, 102 evening intervals started with one bike. The next reading was zero in 45, one in 31, and at least two in 26. The observed empty frequency was $45/102=44.1\%$. For this outcome, $Q_1(0)=0.12793$ and $K_1(0)=0.24752$. The fitted probability is therefore $(45+16(0.12793)+8(0.24752))/126=38.9\%$.
+
+\newpage
+\section*{Part I. Comparing the six transition matrices}
+\subsection*{2. How do transitions differ across stations and blocks?}
+\notebook{Station\_models.ipynb, cell 9. The six numerical matrices are in results/matrices/.}
+
+Each panel shows all possible five-minute transitions for one station and block. Read horizontally from a starting count on the vertical axis. Darker cells are more probable next counts. The concentration near the diagonal means most probability lies near the current inventory. The axes end at each station's dock capacity.
+\fig{.95}{transition_matrices.png}{Figure 3. Full five-minute transition matrices. Each horizontal row sums to one. All six panels use the same probability scale.}
+
+\begin{center}\small\setlength{\tabcolsep}{4pt}\begin{tabular}{llrrr rrr}\toprule
+& & \multicolumn{3}{c}{Start with one bike} & \multicolumn{3}{c}{Start with 20 bikes}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Station & Block & Zero & One & Two or more & Fewer & Same & More\\\midrule
+\tablerows{tables/matrix}\bottomrule\end{tabular}\end{center}
+For a rider waiting for the last bike, all three stations have a higher risk of an empty reading in the evening. Pier 61 has the largest increase, from 18.9\% during the day to 38.9\%. West 31st illustrates why the starting count matters. Starting at 20, its chance of gaining bikes rises from 33.7\% during the day to 50.3\% in the evening. A station can be more likely to lose its last bike and also more likely to gain bikes when it starts with 20.
+
+\newpage
+\endgroup
+\begingroup\small\setlength{\parskip}{3pt}
+\section*{Part I. Long-run availability}
+\subsection*{3. What stationary distribution does each model imply?}
+\notebook{Station\_models.ipynb, cell 10. The full vectors are in results/stationary.csv.}
+For each station and block, we solved $\pi P=\pi$ with $\sum_j\pi_j=1$. If the same block continued indefinitely, $\pi_j$ would be the fraction of readings with $j$ bikes. All six chains are finite. In each fitted matrix all states communicate through positive-probability transitions, so its stationary distribution exists and is unique. Each has a positive self-transition, which also ensures convergence from any starting count.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{llrr rrrr}\toprule
+& & \multicolumn{2}{c}{August readings} & \multicolumn{4}{c}{Stationary distribution}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}
+Station & Block & Mean bikes & Empty & Mean bikes & Empty & At most two & At capacity\\\midrule
+\tablerows{tables/stationary}\bottomrule\end{tabular}\end{center}
+The August columns use each valid five-minute interval's starting reading once. Under sustained evening conditions, Pier 61's stationary empty probability is 50.0\%. Its actual evening readings were empty 16.6\% of the time. The real block lasts eight hours and starts with inventory carried over from earlier in the day.
+
+\fig{.79}{stationary.png}{Figure 4. Long-run probability at every feasible inventory count under sustained daytime or evening conditions.}
+
+\subsection*{4. What do these results imply for the three stations?}
+\notebook{Station\_models.ipynb, cell 11 compares August observations with the two fitted equilibrium estimates.}
+\textbf{Pier 61.} The observed means were 22.1 bikes during the day and 21.8 in the evening, yet empty readings rose from 4.1\% to 16.6\%. The evening mean alone hides the risk of arriving to an empty station.
+
+\textbf{9th Avenue.} Returns exceeded pickups during the day, and pickups dominated in the evening. Its modeled mean falls from 68.1 to 4.9 under those respective conditions. Changing the treatment of rarely observed states raises the daytime estimate from 68.1 to 91.7 bikes, so the size of the long-run change is uncertain.
+
+\textbf{West 31st.} The actual daytime mean was 10.5 bikes. The stationary mean was 75.6, with 70.3\% of its probability above 72 bikes, the highest daytime count observed. The median 6 a.m. opening was just four. For a rider arriving that morning, the starting count and finite forecast horizon are more informative than the equilibrium mean.
+
+\endgroup
+\newpage
+\section*{Part II. Simulation}
+\subsection*{1. How often does a shift reach an empty reading?}
+\notebook{Station\_models.ipynb, cells 11--12. The simulations use seed 553026.}
+For each station and block, we simulated 30,000 eight-hour shifts, starting at the median inventory observed at the beginning of that block. At each five-minute step we drew the next bike count from the fitted transition probabilities for the current count. Our outcome was whether the station reached zero at least once in the 96 subsequent readings. This measures exposure to a shortage at some point during a shift.
+\fig{.88}{simulated_paths.png}{Figure 5. Four simulated shifts per station and block. Each panel uses its station's dock capacity as the upper bound.}
+\begin{center}\small\begin{tabular}{llrrrr}\toprule
+Station & Block & Start & Simulated risk & Actual starts$^*$ & Observed shifts$^\dagger$\\\midrule\tablerows{tables/simulation}\bottomrule\end{tabular}\end{center}
+{\small $^*$Model risk averaged over the actual opening counts. $^\dagger$Complete observed shifts with at least one empty reading, divided by the number of complete shifts.}
+At West 31st, the 6 a.m. count ranged from 0 to 57 bikes. Eleven of 21 readings were four or fewer, with exactly four on two mornings. From four bikes, 87.7\% of simulations reached zero by 2 p.m. Direct multiplication of the transition matrix gives 87.3\% for the same event. When we used each weekday’s observed opening count and averaged the resulting probabilities, the estimated risk fell to 69.7\%. The observed frequency was 18 of 21 day blocks (85.7\%). An opening count changes the risk even when the transition matrix is held fixed.
+West 31st recorded 237 more returns than pickups across these day blocks. A positive net flow over eight hours still permits an empty station earlier in the day. Five-minute readings can also miss shortages that begin and end between checks.
+\newpage
+\section*{Part II. Improving bike availability}
+\subsection*{2. Would moving five bikes at 7 a.m. improve availability?}
+\notebook{Station\_models.ipynb, cell 13 for the transfer experiment and cell 14 for forecast accuracy.}
+We tested whether moving five bikes to 9th Avenue at 7 a.m. would reduce combined shortage time at the receiving and donor stations. We considered Pier 61 and West 31st as alternative donors. A transfer required at most ten bikes and at least five working open docks at 9th Avenue. We required at least 20 bikes at Pier 61 or ten at West 31st so that the donor retained a reserve.
+
+Each comparison began with both stations’ observed 7 a.m. counts on the same date. We used the same random draws to simulate three hours with and without the transfer. At each reading, a station with two or fewer bikes contributed five station-minutes of low inventory. If both stations had two or fewer, the pair contributed ten. Each row averages over all mornings, including those on which the rule moved zero bikes. Compare each donor's policy with its own baseline because the two donor rows cover different station pairs.
+\begin{center}\small\begin{tabular}{llrrrr}\toprule Donor & Openings & Eligible & Without & With & Saved\\\midrule\tablerows{tables/transfer}\bottomrule\end{tabular}\end{center}
+We recommend a pilot transfer from Pier 61 on eligible mornings. Over the 21 observed openings, the rule reduced simulated low inventory from 22.83 to 13.12 station-minutes per morning, a 43\% reduction. The estimated saving at 9th Avenue was 10.71 minutes, offset by 0.99 additional minute at Pier 61. West 31st qualified on only two mornings, and drawing from it increased combined low inventory by 0.91 station-minute on average. Using matrices fitted on the first 15 weekdays and actual openings from the final six, the simulated saving was 7.18 station-minutes.
+
+The experiment assumes an immediate transfer at 7 a.m., continued historical transition probabilities, and independent movements at the two stations conditional on their starting counts. Low-inventory minutes measure exposure to shortage. The trip files count completed pickups and cannot measure how many people left without a bike. A field pilot should measure delivery times, staff costs and low inventory at both sites on comparable mornings.
+\subsection*{Forecast accuracy on the final six weekdays}
+We fitted each station model on the first 15 weekdays. On the final six, we predicted inventory five and thirty minutes ahead from observed starting counts within the same block. Mean absolute error is the average absolute difference in bikes between the predicted mean and the observed inventory.
+\begin{center}\begin{tabular}{lrr}\toprule & 5 minutes & 30 minutes\\\midrule\tablerows{tables/validation}\bottomrule\end{tabular}\end{center}
+Across 3,456 five-minute forecasts, keeping the current count gave a slightly lower error than the chain. Across 3,276 half-hour forecasts, the chain reduced mean absolute error by 0.21 bike relative to that baseline. These estimates cover six days, and overlapping forecast windows share observations.
+\newpage
+\setlength{\parskip}{3pt}
+\section*{Extension. Predicting a return station}
+\notebook{Station\_models.ipynb, cell 15. The offline finder applies the model to a specified pickup.}
+\small
+We estimated return-station probabilities from 5,223,931 retained rides with an August pickup and two known station IDs. The model ranks destinations by observed trip frequencies conditional on the pickup station, time of day, weekday or weekend, and bike type when known. For combinations with few rides, it also uses frequencies from larger groups, such as all departures from the same station.
+\begin{center}\begin{tabular}{lrr}\toprule Inputs & First choice correct & Among five choices\\\midrule\tablerows{tables/destinations}\bottomrule\end{tabular}\end{center}
+We fitted initial models on August 1--16, selected smoothing parameters on August 17--23 and evaluated predictions on 1,322,982 later pickups. Pickup location contributed the largest improvement. With station, time and bike type available, the model identified the correct destination first on 4.7\% of test rides and within its first five suggestions on 13.8\%. After scoring the held-out rides, we refitted the lookup on the full August sample and applied probability calibration estimated on August 17--23. It covers 2,384 pickup stations. For an 8 a.m. weekday departure from West 31st with unknown bike type, its highest-ranked destination is East 32nd Street and Park Avenue, with an estimated probability of 2.9\%.
+
+The trip files record only the pickup and return locations. Predicting the destination of a bike observed midway through a ride would require training examples that link intermediate positions and travel direction to the eventual return station.
+
+\subsection*{Data, settings and attribution}
+The six \href{https://s3.amazonaws.com/tripdata/202608-citibike-tripdata.zip}{August 2026 NYC trip files} follow the \href{https://citibikenyc.com/system-data}{Citi Bike data documentation}. Dock capacities from the \href{https://gbfs.citibikenyc.com/gbfs/en/station_information.json}{operator’s station metadata} agree with the \href{https://github.com/hudcostreets/ctbk.dev}{Hudson County Complete Streets archive}, which preserves the inventory readings. The frozen archive and capacity records used for this analysis are included in the project.
+For the August 17--21 time-step comparison, we held out each weekday once, producing 479 half-hour forecasts. Where a step did not divide 30 minutes evenly, we interpolated between adjacent forecast horizons. With five-minute steps, four blocks yielded a mean absolute error of 5.09 bikes, two blocks 5.48, and keeping the count unchanged 4.94. Four blocks improved the chain in this five-day comparison. We used the two blocks specified in the assignment for the main analysis.
+
+OpenAI Codex assisted with model design, programming, calculations, figures, verification and drafting. The authors take responsibility for the analysis and conclusions.
+
+\subsection*{Group review checklist}
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}
+\item Justify station selection, the two eight-hour blocks and the five-minute time step.
+\item Interpret a transition probability using the observed and fitted Pier 61 estimates.
+\item Compare the simulated risk from four bikes at West 31st with the risk from actual opening counts and the frequency of observed empty shifts.
+\item Distinguish a stationary probability from a finite-shift risk. Assess forecast accuracy against the unchanged-count baseline.
+\item Quantify the transfer’s effect at both stations and identify the costs a pilot should measure. Check both group members’ names before submission.
+\end{itemize}
+\end{document}

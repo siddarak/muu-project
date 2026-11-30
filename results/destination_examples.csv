@@ -1,0 +1,16 @@
+from_id,origin,day_type,period,bike_type,matching_rides,rank,dest_id,destination,p
+6331.01,W 31 St & 7 Ave,weekday,07–10,unknown,2043,1,6280.12,E 32 St & Park Ave,0.0290998
+6331.01,W 31 St & 7 Ave,weekday,07–10,unknown,2043,2,6079.03,1 Ave & E 30 St,0.0290642
+6331.01,W 31 St & 7 Ave,weekday,07–10,unknown,2043,3,6131.13,E 27 St & Park Ave S,0.0288899
+6331.01,W 31 St & 7 Ave,weekday,07–10,unknown,2043,4,6131.12,Madison Ave & E 26 St,0.0270536
+6331.01,W 31 St & 7 Ave,weekday,07–10,unknown,2043,5,6289.06,Broadway & W 29 St,0.0215803
+6233.04,Pier 61 at Chelsea Piers,weekday,07–10,unknown,2417,1,6459.07,W 30 St & 10 Ave,0.0213807
+6233.04,Pier 61 at Chelsea Piers,weekday,07–10,unknown,2417,2,6182.02,W 20 St & 7 Ave,0.0210602
+6233.04,Pier 61 at Chelsea Piers,weekday,07–10,unknown,2417,3,6224.05,W 20 St & 8 Ave,0.0207941
+6233.04,Pier 61 at Chelsea Piers,weekday,07–10,unknown,2417,4,5368.03,River Ter & Warren St,0.0206622
+6233.04,Pier 61 at Chelsea Piers,weekday,07–10,unknown,2417,5,6140.05,W 21 St & 6 Ave,0.0190477
+6492.08,9 Ave & W 33 St,weekday,07–10,unknown,1798,1,6173.08,Broadway & W 25 St,0.0270058
+6492.08,9 Ave & W 33 St,weekday,07–10,unknown,1798,2,6190.08,9 Ave & W 18 St,0.0253124
+6492.08,9 Ave & W 33 St,weekday,07–10,unknown,1798,3,6022.04,E 16 St & 5 Ave,0.0230283
+6492.08,9 Ave & W 33 St,weekday,07–10,unknown,1798,4,6233.05,W 16 St & The High Line,0.0217075
+6492.08,9 Ave & W 33 St,weekday,07–10,unknown,1798,5,6115.06,Hudson St & W 13 St,0.0207879

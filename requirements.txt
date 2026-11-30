@@ -1,0 +1,8 @@
+numpy==2.4.2
+pandas==3.0.1
+scipy==1.17.1
+matplotlib==3.10.8
+PyMuPDF==1.27.2.3
+ipykernel==7.2.0
+Jinja2==3.1.6
+jupyterlab>=4,<5

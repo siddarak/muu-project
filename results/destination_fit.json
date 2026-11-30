@@ -1,0 +1,46 @@
+{
+  "counts": {
+    "tuning_train": 2765838,
+    "tuning_valid": 1134162,
+    "train_through_23": 3900372,
+    "test_24_31": 1322982,
+    "crossing_split": 577,
+    "unseen_origin_test_rides": 2596,
+    "unseen_destination_test_rides": 2526,
+    "all_eligible": 5223931,
+    "origins": 2384,
+    "destinations": 2456,
+    "best_beta": 200,
+    "origin_strength": 20,
+    "type_strength": 80
+  },
+  "tuning": {
+    "beta=20": {
+      "n": 1134162.0,
+      "hit1": 46997.0,
+      "hit3": 102200.0,
+      "hit5": 141220.0,
+      "predicted5_sum": 194944.36292243574
+    },
+    "beta=80": {
+      "n": 1134162.0,
+      "hit1": 47450.0,
+      "hit3": 103691.0,
+      "hit5": 143488.0,
+      "predicted5_sum": 174635.1335703968
+    },
+    "beta=200": {
+      "n": 1134162.0,
+      "hit1": 47130.0,
+      "hit3": 103830.0,
+      "hit5": 144611.0,
+      "predicted5_sum": 161826.36451888204
+    }
+  },
+  "calibration_weights": {
+    "Time only": 0.8449007820211062,
+    "Origin only": 0.9189031841582513,
+    "Origin + time": 0.8920512697248283,
+    "Origin + time + observed bike type": 0.7707552056978159
+  }
+}

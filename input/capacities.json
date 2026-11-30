@@ -1,0 +1,30 @@
+{
+  "url": "https://gbfs.citibikenyc.com/gbfs/en/station_information.json",
+  "feed_updated_utc": "2026-11-30T00:00:21+00:00",
+  "stations": [
+    {
+      "name": "Pier 61 at Chelsea Piers",
+      "station_id": "1929504694747056164",
+      "lat": 40.746872,
+      "lon": -74.00821,
+      "short_name": "6233.04",
+      "capacity": 43
+    },
+    {
+      "name": "9 Ave & W 33 St",
+      "station_id": "1869743938848725856",
+      "lat": 40.752568,
+      "lon": -73.996765,
+      "short_name": "6492.08",
+      "capacity": 94
+    },
+    {
+      "name": "W 31 St & 7 Ave",
+      "station_id": "66dbe4db-0aca-11e7-82f6-3863bb44ef7c",
+      "lat": 40.749156,
+      "lon": -73.9916,
+      "short_name": "6331.01",
+      "capacity": 84
+    }
+  ]
+}
